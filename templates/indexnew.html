@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HDI Predictor Dashboard | Measure of Well-Being</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header>
+        <div class="nav-container">
+            <div class="logo">
+                <span class="logo-icon">🌍</span>
+                <span>HDI Predictor</span>
+            </div>
+            <div class="nav-user">
+                <div class="user-badge">
+                    Logged in as: <span>{{ session['user_name'] }}</span>
+                </div>
+                <a href="{{ url_for('logout') }}" class="btn-logout">
+                    <span>Logout</span> 🚪
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="hero-section">
+            <h1>Human Development Index Predictor</h1>
+            <p>Assess a country's development tier (Very High, High, Medium, or Low) using primary development metrics instead of just economic growth.</p>
+        </div>
+
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            <ul class="flashes" style="max-width: 600px; margin: 0 auto 2rem auto;">
+              {% for message in messages %}
+                <li class="flash-item">⚠️ {{ message }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        {% endwith %}
+
+        <div class="dashboard-grid">
+            <!-- Left Side: Prediction Form -->
+            <div class="card">
+                <h2 class="card-title">
+                    <span class="card-title-icon">📊</span>
+                    <span>HDI Simulation Form</span>
+                </h2>
+                
+                <form action="{{ url_for('predict') }}" method="POST" id="predictForm">
+                    <div class="form-group">
+                        <label for="country_id">Select Country Reference</label>
+                        <select id="country_id" name="country_id" class="form-select" required>
+                            <option value="" disabled selected>-- Choose a Country --</option>
+                            {% for country in countries %}
+                                <option value="{{ country.country_id }}">{{ country.country_name }} ({{ country.region }})</option>
+                            {% endfor %}
+                        </select>
+                        <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.35rem;">
+                            Choosing a country will pre-populate the development metrics with their latest official values.
+                        </p>
+                    </div>
+
+                    <!-- Life Expectancy Slider -->
+                    <div class="form-group">
+                        <div class="slider-container">
+                            <div class="slider-header">
+                                <label for="life_expectancy" style="margin: 0;">Life Expectancy at Birth</label>
+                                <span class="slider-val" id="val_le">70.0</span>
+                            </div>
+                            <input type="range" id="life_expectancy" name="life_expectancy" class="slider-control" 
+                                   min="30" max="90" step="0.1" value="70.0" oninput="updateVal('le', this.value)">
+                            <div class="slider-limits">
+                                <span>30 years</span>
+                                <span>90 years</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Expected Schooling Slider -->
+                    <div class="form-group">
+                        <div class="slider-container">
+                            <div class="slider-header">
+                                <label for="expected_schooling" style="margin: 0;">Expected Years of Schooling</label>
+                                <span class="slider-val" id="val_eys">12.0</span>
+                            </div>
+                            <input type="range" id="expected_schooling" name="expected_schooling" class="slider-control" 
+                                   min="0" max="25" step="0.1" value="12.0" oninput="updateVal('eys', this.value)">
+                            <div class="slider-limits">
+                                <span>0 years</span>
+                                <span>25 years</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mean Schooling Slider -->
+                    <div class="form-group">
+                        <div class="slider-container">
+                            <div class="slider-header">
+                                <label for="mean_schooling" style="margin: 0;">Mean Years of Schooling</label>
+                                <span class="slider-val" id="val_mys">8.0</span>
+                            </div>
+                            <input type="range" id="mean_schooling" name="mean_schooling" class="slider-control" 
+                                   min="0" max="20" step="0.1" value="8.0" oninput="updateVal('mys', this.value)">
+                            <div class="slider-limits">
+                                <span>0 years</span>
+                                <span>20 years</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- GNI Per Capita Slider -->
+                    <div class="form-group">
+                        <div class="slider-container">
+                            <div class="slider-header">
+                                <label for="gni_per_capita" style="margin: 0;">GNI Per Capita (PPP $)</label>
+                                <span class="slider-val" id="val_gni">$15,000</span>
+                            </div>
+                            <input type="range" id="gni_per_capita" name="gni_per_capita" class="slider-control" 
+                                   min="500" max="120000" step="500" value="15000" oninput="updateGNI(this.value)">
+                            <div class="slider-limits">
+                                <span>$500</span>
+                                <span>$120,000</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn">
+                        <span>Calculate Predicted HDI</span>
+                        <span>🚀</span>
+                    </button>
+                </form>
+                
+                {% if model_info %}
+                <div class="model-stats-badge">
+                    <div>Model: <span>{{ model_info.model_name }}</span></div>
+                    <div>Algorithm: <span>{{ model_info.algorithm_used }}</span></div>
+                    <div>Accuracy (R²): <span>{{ "%.4f"|format(model_info.r2_score) }}</span></div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Right Side: EDA Visualization Carousel -->
+            <div class="card" style="display: flex; flex-direction: column;">
+                <h2 class="card-title">
+                    <span class="card-title-icon">🎨</span>
+                    <span>Exploratory Data Analysis</span>
+                </h2>
+                <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.25rem; line-height: 1.5;">
+                    Visualizing historical correlations and distributions within the UNDP Human Development Index training set.
+                </p>
+                
+                <!-- Tab Buttons -->
+                <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                    <button class="user-badge" id="btn-tab1" onclick="showTab(1)" style="cursor: pointer; background: var(--primary); color: #fff;">Correlation Matrix</button>
+                    <button class="user-badge" id="btn-tab2" onclick="showTab(2)" style="cursor: pointer;">Score Distribution</button>
+                    <button class="user-badge" id="btn-tab3" onclick="showTab(3)" style="cursor: pointer;">Regional Jitter</button>
+                    <button class="user-badge" id="btn-tab4" onclick="showTab(4)" style="cursor: pointer;">Actual vs Predicted</button>
+                </div>
+                
+                <!-- Tab Images -->
+                <div class="visual-container" id="tab-content-1" style="flex: 1;">
+                    <img src="{{ url_for('static', filename='images/eda/correlation_heatmap.png') }}" alt="Correlation Matrix">
+                </div>
+                <div class="visual-container" id="tab-content-2" style="display: none; flex: 1;">
+                    <img src="{{ url_for('static', filename='images/eda/hdi_distribution.png') }}" alt="HDI Score Distribution">
+                </div>
+                <div class="visual-container" id="tab-content-3" style="display: none; flex: 1;">
+                    <img src="{{ url_for('static', filename='images/eda/hdi_strip_plot.png') }}" alt="Regional Jitter Strip Plot">
+                </div>
+                <div class="visual-container" id="tab-content-4" style="display: none; flex: 1;">
+                    <img src="{{ url_for('static', filename='images/eda/actual_vs_predicted.png') }}" alt="Actual vs Predicted Regression">
+                </div>
+            </div>
+        </div>
+
+        <!-- History List -->
+        <div class="history-section">
+            <h2>
+                <span>📜</span>
+                <span>Your Projection History</span>
+            </h2>
+            
+            <div class="table-wrapper">
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Country</th>
+                                <th>Region</th>
+                                <th>Life Exp.</th>
+                                <th>Expected School.</th>
+                                <th>Mean School.</th>
+                                <th>GNI Per Capita</th>
+                                <th>Predicted HDI</th>
+                                <th>Category</th>
+                                <th>Comparison Report</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in history %}
+                            <tr>
+                                <td style="font-size: 0.8rem; color: var(--text-secondary);">{{ item.prediction_time }}</td>
+                                <td style="font-weight: 600;">{{ item.country_name }}</td>
+                                <td><span class="user-badge" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">{{ item.region }}</span></td>
+                                <td>{{ "%.1f"|format(item.life_expectancy) }} yrs</td>
+                                <td>{{ "%.1f"|format(item.expected_years_schooling) }} yrs</td>
+                                <td>{{ "%.1f"|format(item.mean_years_schooling) }} yrs</td>
+                                <td>${{ "{:,}".format(item.gni_per_capita|int) }}</td>
+                                <td style="font-weight: 700; color: var(--primary);">{{ "%.3f"|format(item.predicted_hdi_score) }}</td>
+                                <td>
+                                    {% if item.hdi_category == 'Very High' %}
+                                        <span class="result-badge badge-very-high" style="font-size:0.75rem; padding: 0.25rem 0.75rem; margin:0;">Very High</span>
+                                    {% elif item.hdi_category == 'High' %}
+                                        <span class="result-badge badge-high" style="font-size:0.75rem; padding: 0.25rem 0.75rem; margin:0;">High</span>
+                                    {% elif item.hdi_category == 'Medium' %}
+                                        <span class="result-badge badge-warning" style="font-size:0.75rem; padding: 0.25rem 0.75rem; margin:0; background:rgba(245,158,11,0.2); border:1px solid var(--warning); color:var(--warning);">Medium</span>
+                                    {% else %}
+                                        <span class="result-badge badge-low" style="font-size:0.75rem; padding: 0.25rem 0.75rem; margin:0;">Low</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if item.graph_path %}
+                                        <a href="/{{ item.graph_path }}" target="_blank" style="color: var(--secondary); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                            <span>View Chart</span> 📈
+                                        </a>
+                                    {% else %}
+                                        <span style="color: var(--text-secondary);">None</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="10">
+                                    <div class="empty-state">
+                                        <div class="empty-state-icon">📊</div>
+                                        <p>No projections calculated yet. Adjust the sliders and run a simulation!</p>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 Human Development Index (HDI) Predictor. All Rights Reserved. Pair Programmed with Antigravity.</p>
+    </footer>
+
+    <script>
+        // Update slider values dynamically
+        function updateVal(type, val) {
+            document.getElementById('val_' + type).innerText = parseFloat(val).toFixed(1);
+        }
+        
+        function updateGNI(val) {
+            document.getElementById('val_gni').innerText = '$' + parseInt(val).toLocaleString();
+        }
+        
+        // Show/hide EDA tabs
+        function showTab(tabIndex) {
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById('tab-content-' + i).style.display = (i === tabIndex) ? 'flex' : 'none';
+                let btn = document.getElementById('btn-tab' + i);
+                if (i === tabIndex) {
+                    btn.style.background = 'var(--primary)';
+                    btn.style.color = '#ffffff';
+                } else {
+                    btn.style.background = 'rgba(255, 255, 255, 0.05)';
+                    btn.style.color = 'var(--text-secondary)';
+                }
+            }
+        }
+        
+        // AJAX: Fetch baseline metrics when country is selected
+        document.getElementById('country_id').addEventListener('change', function() {
+            let countryId = this.value;
+            if (!countryId) return;
+            
+            fetch('/api/country/' + countryId)
+                .then(response => {
+                    if (!response.ok) throw new Error('API Error');
+                    return response.json();
+                })
+                .then(data => {
+                    // Update slider positions
+                    document.getElementById('life_expectancy').value = data.le;
+                    document.getElementById('expected_schooling').value = data.eys;
+                    document.getElementById('mean_schooling').value = data.mys;
+                    document.getElementById('gni_per_capita').value = data.gni;
+                    
+                    // Update labels
+                    updateVal('le', data.le);
+                    updateVal('eys', data.eys);
+                    updateVal('mys', data.mys);
+                    updateGNI(data.gni);
+                })
+                .catch(err => {
+                    console.error('Error fetching country metrics:', err);
+                });
+        });
+    </script>
+</body>
+</html>

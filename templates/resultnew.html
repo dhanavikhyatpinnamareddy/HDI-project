@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projection Result | HDI Predictor Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        @media print {
+            header, .no-print {
+                display: none !important;
+            }
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .card {
+                box-shadow: none !important;
+                border: 1px solid #ccc !important;
+                background: #fff !important;
+                color: #000 !important;
+            }
+            .result-score-val {
+                background: none !important;
+                -webkit-text-fill-color: initial !important;
+                color: #000 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="nav-container">
+            <div class="logo">
+                <span class="logo-icon">🌍</span>
+                <span>HDI Predictor</span>
+            </div>
+            <div class="nav-user">
+                <div class="user-badge">
+                    Logged in as: <span>{{ session['user_name'] }}</span>
+                </div>
+                <a href="{{ url_for('logout') }}" class="btn-logout">
+                    <span>Logout</span> 🚪
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="hero-section" style="margin-bottom: 2.5rem;">
+            <h1>Simulation Projection Result</h1>
+            <p>Calculated projection for country <strong>{{ result.country_name }}</strong> on {{ result.time }}</p>
+        </div>
+
+        <div class="dashboard-grid">
+            <!-- Left Side: Result Details Card -->
+            <div style="display: flex; flex-direction: column; gap: 2rem;">
+                <div class="card result-header-card">
+                    <h2 class="card-title" style="justify-content: center;">
+                        <span>Predicted Index Score</span>
+                    </h2>
+                    <div class="result-score-container">
+                        <div class="result-score-val">{{ "%.3f"|format(result.predicted_score) }}</div>
+                        
+                        {% if result.category == 'Very High' %}
+                            <div class="result-badge badge-very-high">Very High Development</div>
+                        {% elif result.category == 'High' %}
+                            <div class="result-badge badge-high">High Development</div>
+                        {% elif result.category == 'Medium' %}
+                            <div class="result-badge badge-medium">Medium Development</div>
+                        {% else %}
+                            <div class="result-badge badge-low">Low Development</div>
+                        {% endif %}
+                    </div>
+                    
+                    <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5;">
+                        This human development projection is estimated using a Linear Regression model trained on longitudinal UNDP statistics spanning from 1990 to 2022.
+                    </p>
+                </div>
+
+                <!-- Input Parameters Summary Grid -->
+                <div class="card">
+                    <h3 class="card-title" style="font-size: 1.15rem; margin-bottom: 1.25rem;">
+                        <span>Simulation Parameters</span>
+                    </h3>
+                    <div class="result-specs-grid">
+                        <div class="spec-item">
+                            <div class="spec-label">Life Exp.</div>
+                            <div class="spec-val" style="color: #6366f1;">{{ "%.1f"|format(result.inputs.le) }}</div>
+                            <span style="font-size: 0.65rem; color: var(--text-secondary);">years</span>
+                        </div>
+                        <div class="spec-item">
+                            <div class="spec-label">Expected School.</div>
+                            <div class="spec-val" style="color: #ec4899;">{{ "%.1f"|format(result.inputs.eys) }}</div>
+                            <span style="font-size: 0.65rem; color: var(--text-secondary);">years</span>
+                        </div>
+                        <div class="spec-item">
+                            <div class="spec-label">Mean School.</div>
+                            <div class="spec-val" style="color: #10b981;">{{ "%.1f"|format(result.inputs.mys) }}</div>
+                            <span style="font-size: 0.65rem; color: var(--text-secondary);">years</span>
+                        </div>
+                        <div class="spec-item">
+                            <div class="spec-label">GNI / Capita</div>
+                            <div class="spec-val" style="color: #f59e0b;">${{ "{:,}".format(result.inputs.gni|int) }}</div>
+                            <span style="font-size: 0.65rem; color: var(--text-secondary);">PPP USD</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Back / Actions Button -->
+                <div class="no-print" style="display: flex; gap: 1rem;">
+                    <a href="{{ url_for('index') }}" class="btn" style="text-decoration: none; flex: 1; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); box-shadow: none;">
+                        <span>◀ Back to Simulator</span>
+                    </a>
+                    <button onclick="window.print()" class="btn" style="flex: 1;">
+                        <span>Print/Export Report</span> 🖨️
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Side: dynamic progression plot -->
+            <div class="card" style="display: flex; flex-direction: column;">
+                <h2 class="card-title">
+                    <span class="card-title-icon">📈</span>
+                    <span>Country Comparison Report</span>
+                </h2>
+                <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.25rem; line-height: 1.5;">
+                    The chart below visualizes {{ result.country_name }}'s historical development curve alongside the simulated projection point for 2026.
+                </p>
+                
+                <div class="visual-container" style="flex: 1;">
+                    {% if result.graph_path %}
+                        <img src="{{ url_for( 'static', filename=result.graph_path.replace('static/', '') ) }}" alt="Country Progression Plot">
+                    {% else %}
+                        <div style="padding: 3rem; text-align: center; color: var(--text-secondary);">
+                            No chart generated.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 Human Development Index (HDI) Predictor. All Rights Reserved. Pair Programmed with Antigravity.</p>
+    </footer>
+</body>
+</html>

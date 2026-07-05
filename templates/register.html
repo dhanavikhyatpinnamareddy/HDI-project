@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register | HDI Predictor Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-wrapper">
+    <div class="card auth-card">
+        <div class="auth-header">
+            <div class="logo" style="justify-content: center; margin-bottom: 1rem;">
+                <span class="logo-icon">🌍</span>
+                <span>HDI Predictor</span>
+            </div>
+            <h1>Create Account</h1>
+            <p>Register to start simulating human development projections</p>
+        </div>
+        
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            <ul class="flashes">
+              {% for message in messages %}
+                <li class="flash-item">⚠️ {{ message }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        {% endwith %}
+
+        <form action="{{ url_for('register') }}" method="POST">
+            <div class="form-group">
+                <label for="name">Full Name</label>
+                <input type="text" id="name" name="name" class="form-control" placeholder="Jane Doe" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" name="email" class="form-control" placeholder="jane@example.com" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="role">User Role</label>
+                <select id="role" name="role" class="form-select">
+                    <option value="Researcher">Researcher</option>
+                    <option value="Policy Maker">Policy Maker</option>
+                    <option value="Student / Analyst">Student / Analyst</option>
+                    <option value="Government Organization">Government Organization</option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn" style="margin-top: 1.5rem;">
+                <span>Register</span>
+                <span>➔</span>
+            </button>
+        </form>
+        
+        <div class="auth-footer">
+            <p>Already have an account? <a href="{{ url_for('login') }}">Sign In</a></p>
+        </div>
+    </div>
+</body>
+</html>
